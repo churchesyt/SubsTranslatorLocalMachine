@@ -1,0 +1,6 @@
+flask
+flask-cors
+googletrans
+requestsflask-cors==6.0.2
+googletrans==4.0.2
+requests==2.33.1

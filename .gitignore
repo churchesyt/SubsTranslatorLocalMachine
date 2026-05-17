@@ -1,0 +1,15 @@
+venv/
+.env
+subtranslate_termux.log
+subtranslate_termux.pid
+*.pyc
+__pycache__/
+*.ass
+/.vscode/
+node_modules/venv/
+.env
+subtranslate_termux.log
+subtranslate_termux.pid
+*.pyc
+__pycache__/
+*.ass

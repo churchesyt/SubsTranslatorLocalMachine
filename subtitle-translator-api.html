@@ -1,0 +1,1814 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SubTranslate — Batch Subtitle Translator (Gemini / Local)</title>
+    <meta name="theme-color" content="#111118" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon-192.svg" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0a0a0f;
+        --surface: #111118;
+        --surface2: #18181f;
+        --border: #2a2a3a;
+        --accent: #7c6af7;
+        --accent2: #f7c66a;
+        --accent3: #6af7c6;
+        --text: #e8e8f0;
+        --muted: #6b6b80;
+        --danger: #f76a6a;
+        --success: #6af7a0;
+        --radius: 10px;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Syne", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      /* BACKGROUND */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background:
+          radial-gradient(
+            ellipse 60% 40% at 10% 20%,
+            #7c6af71a 0%,
+            transparent 60%
+          ),
+          radial-gradient(
+            ellipse 40% 30% at 90% 80%,
+            #6af7c60d 0%,
+            transparent 55%
+          ),
+          radial-gradient(ellipse 50% 50% at 50% 50%, #111118 0%, #0a0a0f 100%);
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      /* GRID OVERLAY */
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image:
+          linear-gradient(#7c6af705 1px, transparent 1px),
+          linear-gradient(90deg, #7c6af705 1px, transparent 1px);
+        background-size: 40px 40px;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .container {
+        position: relative;
+        z-index: 1;
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 40px 24px 80px;
+      }
+
+      /* HEADER */
+      header {
+        margin-bottom: 48px;
+        animation: fadeDown 0.6s ease both;
+      }
+
+      .logo-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 8px;
+      }
+
+      .logo-icon {
+        width: 40px;
+        height: 40px;
+        background: linear-gradient(135deg, var(--accent), var(--accent3));
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-size: 20px;
+        flex-shrink: 0;
+      }
+
+      h1 {
+        font-size: clamp(1.8rem, 4vw, 2.8rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        background: linear-gradient(90deg, #fff 30%, var(--accent) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+
+      .subtitle {
+        font-family: "Space Mono", monospace;
+        font-size: 0.78rem;
+        color: var(--muted);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .formats-pill {
+        display: inline-flex;
+        gap: 6px;
+        margin-top: 14px;
+        flex-wrap: wrap;
+      }
+
+      .pill {
+        font-family: "Space Mono", monospace;
+        font-size: 0.65rem;
+        padding: 3px 8px;
+        border-radius: 4px;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        color: var(--accent3);
+        letter-spacing: 0.05em;
+      }
+
+      /* MAIN PANEL */
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px;
+        margin-bottom: 20px;
+        animation: fadeUp 0.5s ease both;
+      }
+
+      .panel-title {
+        font-size: 0.7rem;
+        font-family: "Space Mono", monospace;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .panel-title::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--border);
+      }
+
+      /* DROPZONE */
+      .dropzone {
+        border: 2px dashed var(--border);
+        border-radius: var(--radius);
+        padding: 48px 24px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.25s ease;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .dropzone::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(135deg, var(--accent) 08, transparent);
+        opacity: 0;
+        transition: opacity 0.25s;
+      }
+
+      .dropzone:hover,
+      .dropzone.dragover {
+        border-color: var(--accent);
+        background: #7c6af708;
+      }
+
+      .dropzone:hover::before,
+      .dropzone.dragover::before {
+        opacity: 1;
+      }
+
+      .dropzone-icon {
+        font-size: 2.4rem;
+        margin-bottom: 14px;
+        display: block;
+      }
+
+      .dropzone h3 {
+        font-size: 1rem;
+        font-weight: 700;
+        margin-bottom: 6px;
+        color: var(--text);
+      }
+
+      .dropzone p {
+        font-size: 0.8rem;
+        color: var(--muted);
+        font-family: "Space Mono", monospace;
+      }
+
+      .dropzone input[type="file"] {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* OPTIONS ROW */
+      .options-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 14px;
+        align-items: end;
+        margin-top: 20px;
+      }
+
+      @media (max-width: 600px) {
+        .container {
+          padding: 18px 14px 36px;
+        }
+
+        header {
+          margin-bottom: 28px;
+        }
+
+        .panel {
+          padding: 18px;
+          border-radius: 14px;
+        }
+
+        .dropzone {
+          padding: 28px 16px;
+        }
+
+        .options-row {
+          grid-template-columns: 1fr;
+        }
+
+        .btn {
+          width: 100%;
+          justify-content: center;
+          min-height: 46px;
+        }
+
+        .result-header {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .result-actions {
+          width: 100%;
+          flex-wrap: wrap;
+        }
+
+        .result-actions .btn {
+          width: auto;
+          flex: 1 1 140px;
+        }
+
+        .file-item {
+          grid-template-columns: 28px 1fr;
+          grid-template-areas:
+            "ext name"
+            "size status";
+          gap: 8px 10px;
+        }
+
+        .file-ext {
+          grid-area: ext;
+        }
+
+        .file-name {
+          grid-area: name;
+          white-space: normal;
+          overflow: visible;
+        }
+
+        .file-size {
+          grid-area: size;
+        }
+
+        .file-status {
+          grid-area: status;
+          justify-self: start;
+        }
+
+        .translation-log,
+        .result-preview {
+          max-height: 240px;
+        }
+      }
+
+      @media (max-width: 420px) {
+        h1 {
+          font-size: 1.55rem;
+        }
+
+        .subtitle {
+          font-size: 0.68rem;
+        }
+
+        .panel-title {
+          font-size: 0.65rem;
+        }
+
+        .dropzone h3 {
+          font-size: 0.95rem;
+        }
+
+        .dropzone p,
+        .api-note {
+          font-size: 0.68rem;
+        }
+
+        .field input,
+        .field select {
+          font-size: 0.8rem;
+          padding: 12px 12px;
+        }
+      }
+
+      .field label {
+        display: block;
+        font-size: 0.65rem;
+        font-family: "Space Mono", monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 7px;
+      }
+
+      .field input,
+      .field select {
+        width: 100%;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 10px 14px;
+        color: var(--text);
+        font-family: "Space Mono", monospace;
+        font-size: 0.85rem;
+        outline: none;
+        transition: border-color 0.2s;
+        -webkit-appearance: none;
+      }
+
+      .field input:focus,
+      .field select:focus {
+        border-color: var(--accent);
+      }
+
+      .field select option {
+        background: var(--surface2);
+      }
+
+      /* BTN */
+      .btn {
+        padding: 10px 24px;
+        border-radius: var(--radius);
+        border: none;
+        cursor: pointer;
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        font-size: 0.88rem;
+        letter-spacing: 0.02em;
+        transition: all 0.2s ease;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .btn-primary {
+        background: linear-gradient(135deg, var(--accent), #5b49d6);
+        color: #fff;
+        box-shadow: 0 4px 20px #7c6af730;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 28px #7c6af750;
+      }
+
+      .btn-primary:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .btn-ghost {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.75rem;
+        padding: 6px 12px;
+      }
+
+      .btn-ghost:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .pwa-actions {
+        margin-top: 12px;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .btn-install {
+        display: none;
+        background: linear-gradient(135deg, var(--accent3), var(--accent));
+        color: #081015;
+        box-shadow: 0 4px 18px #6af7c630;
+      }
+
+      .btn-install.visible {
+        display: inline-flex;
+      }
+
+      /* FILE LIST */
+      #file-list {
+        margin-top: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .file-item {
+        display: grid;
+        grid-template-columns: 32px 1fr auto auto;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        animation: slideIn 0.3s ease both;
+      }
+
+      .file-ext {
+        font-family: "Space Mono", monospace;
+        font-size: 0.6rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        padding: 3px 5px;
+        border-radius: 4px;
+        text-align: center;
+        background: var(--accent) 22;
+        color: var(--accent);
+        letter-spacing: 0;
+      }
+
+      .file-name {
+        font-size: 0.85rem;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .file-size {
+        font-family: "Space Mono", monospace;
+        font-size: 0.65rem;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      .file-status {
+        font-family: "Space Mono", monospace;
+        font-size: 0.65rem;
+        padding: 3px 8px;
+        border-radius: 20px;
+        white-space: nowrap;
+      }
+
+      .status-pending {
+        color: var(--muted);
+        background: var(--border) 50;
+      }
+      .status-translating {
+        color: var(--accent2);
+        background: var(--accent2) 20;
+        animation: pulse 1.5s infinite;
+      }
+      .status-done {
+        color: var(--success);
+        background: var(--success) 20;
+      }
+      .status-error {
+        color: var(--danger);
+        background: var(--danger) 20;
+      }
+
+      /* API KEY NOTE */
+      .api-note {
+        background: var(--accent) 10;
+        border: 1px solid var(--accent) 40;
+        border-radius: var(--radius);
+        padding: 14px 18px;
+        font-family: "Space Mono", monospace;
+        font-size: 0.72rem;
+        color: var(--accent);
+        line-height: 1.7;
+        margin-bottom: 20px;
+        animation: fadeUp 0.5s 0.15s ease both;
+      }
+
+      .api-note strong {
+        color: var(--accent2);
+      }
+
+      /* RESULTS */
+      #results-panel {
+        display: none;
+      }
+
+      #results-panel.visible {
+        display: block;
+        animation: fadeUp 0.5s ease both;
+      }
+
+      .result-item {
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        margin-bottom: 10px;
+        overflow: hidden;
+      }
+
+      .result-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px;
+        cursor: pointer;
+        gap: 12px;
+        user-select: none;
+      }
+
+      .result-header:hover {
+        background: #ffffff05;
+      }
+
+      .result-filename {
+        font-size: 0.85rem;
+        font-weight: 600;
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .result-actions {
+        display: flex;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .result-body {
+        display: none;
+        padding: 0 16px 16px;
+      }
+
+      .result-body.open {
+        display: block;
+      }
+
+      .result-preview {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 14px;
+        font-family: "Space Mono", monospace;
+        font-size: 0.72rem;
+        color: var(--muted);
+        max-height: 200px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        line-height: 1.7;
+        margin-bottom: 10px;
+      }
+
+      /* PROGRESS BAR */
+      .progress-wrap {
+        height: 3px;
+        background: var(--border);
+        border-radius: 2px;
+        margin-top: 20px;
+        overflow: hidden;
+        display: none;
+      }
+
+      .progress-wrap.visible {
+        display: block;
+      }
+
+      .progress-bar {
+        height: 100%;
+        background: linear-gradient(90deg, var(--accent), var(--accent3));
+        border-radius: 2px;
+        transition: width 0.4s ease;
+        width: 0%;
+      }
+
+      .progress-label {
+        font-family: "Space Mono", monospace;
+        font-size: 0.65rem;
+        color: var(--muted);
+        text-align: right;
+        margin-top: 6px;
+        display: none;
+      }
+
+      .progress-label.visible {
+        display: block;
+      }
+
+      .translation-log {
+        display: none;
+        margin-top: 12px;
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface2);
+        font-family: "Space Mono", monospace;
+        font-size: 0.72rem;
+        color: var(--text);
+        max-height: 180px;
+        overflow: auto;
+      }
+
+      .translation-log.visible {
+        display: block;
+      }
+
+      .translation-log-item {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        line-height: 1.5;
+        margin-bottom: 8px;
+      }
+
+      .translation-log-item:last-child {
+        margin-bottom: 0;
+      }
+
+      .translation-log-tag {
+        flex: 0 0 auto;
+        min-width: 72px;
+        color: var(--accent3);
+      }
+
+      .translation-log-text {
+        flex: 1 1 auto;
+        color: var(--text);
+        word-break: break-word;
+      }
+
+      .translation-log-item.error .translation-log-tag {
+        color: var(--danger);
+      }
+
+      .translation-log-item.success .translation-log-tag {
+        color: var(--success);
+      }
+
+      /* DOWNLOAD ALL */
+      .download-all-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+
+      .results-count {
+        font-family: "Space Mono", monospace;
+        font-size: 0.72rem;
+        color: var(--muted);
+      }
+
+      /* ANIMATIONS */
+      @keyframes fadeDown {
+        from {
+          opacity: 0;
+          transform: translateY(-16px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes fadeUp {
+        from {
+          opacity: 0;
+          transform: translateY(16px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateX(-10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+      }
+
+      /* SCROLLBAR */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: var(--surface2);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div class="logo-row">
+          <div class="logo-icon">🎬</div>
+          <h1>SubTranslate</h1>
+        </div>
+        <p class="subtitle">
+          Batch subtitle translator — Gemini en nube o motor local por CPU
+        </p>
+        <div class="pwa-actions">
+          <button id="install-btn" class="btn btn-install" type="button">
+            Instalar en Android
+          </button>
+        </div>
+        <div class="formats-pill">
+          <span class="pill">.srt</span>
+          <span class="pill">.ass</span>
+          <span class="pill">.ssa</span>
+          <span class="pill">.vtt</span>
+          <span class="pill">.sub</span>
+          <span class="pill">.txt</span>
+          <span class="pill">.sbv</span>
+        </div>
+      </header>
+
+      <div class="api-note">
+        🔑
+        <strong
+          >API Key de Google Gemini —
+          <span style="color: var(--accent3)">100% GRATIS</span>.</strong
+        >
+        Obtén tu key en
+        <a
+          href="https://aistudio.google.com/apikey"
+          target="_blank"
+          style="color: var(--accent2)"
+          >aistudio.google.com/apikey</a
+        >
+        (requiere cuenta Google).<br />
+        Si no quieres depender de cuotas o de la nube, usa el modo local con un
+        endpoint compatible con LibreTranslate/Argos.<br />
+        Tu key nunca sale de tu navegador.
+      </div>
+
+      <!-- CONFIG PANEL -->
+      <div class="panel" style="animation-delay: 0.1s">
+        <div class="panel-title">⚙ Configuración</div>
+
+        <div class="options-row" style="grid-template-columns: 1fr 1fr">
+          <div class="field">
+            <label>Motor de traducción</label>
+            <select id="translation-engine">
+              <option value="gemini" selected>Gemini (nube)</option>
+              <option value="local">Local CPU (LibreTranslate/Argos)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Idioma destino</label>
+            <select id="target-lang">
+              <option value="Spanish">Español</option>
+              <option value="English">Inglés</option>
+              <option value="Portuguese">Portugués</option>
+              <option value="French">Francés</option>
+              <option value="German">Alemán</option>
+              <option value="Italian">Italiano</option>
+              <option value="Japanese">Japonés</option>
+              <option value="Korean">Coreano</option>
+              <option value="Chinese (Simplified)">Chino Simplificado</option>
+              <option value="Russian">Ruso</option>
+            </select>
+          </div>
+        </div>
+
+        <div
+          class="options-row"
+          style="grid-template-columns: 1fr 1fr; margin-top: 14px"
+        >
+          <div class="field" id="gemini-key-field">
+            <label>API Key de Google Gemini (gratis)</label>
+            <input
+              type="password"
+              id="api-key"
+              placeholder="AIza..."
+              autocomplete="off"
+            />
+          </div>
+          <div class="field" id="local-endpoint-field" style="display: none">
+            <label>Endpoint local</label>
+            <input
+              type="text"
+              id="local-endpoint"
+              value="http://127.0.0.1:5000/translate"
+              placeholder="http://127.0.0.1:5000/translate"
+              inputmode="url"
+              autocapitalize="off"
+              autocomplete="off"
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <div
+              id="android-local-tip"
+              style="
+                display: none;
+                margin-top: 8px;
+                font-family: &quot;Space Mono&quot;, monospace;
+                font-size: 0.66rem;
+                color: var(--muted);
+                line-height: 1.5;
+              "
+            >
+              Android/Termux: usa este endpoint si el servidor corre en el mismo
+              teléfono. En emulador suele ser <strong>10.0.2.2</strong>.
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="options-row"
+          style="grid-template-columns: 1fr 1fr; margin-top: 14px"
+        >
+          <div class="field">
+            <label>Modelo Gemini</label>
+            <select id="gemini-model">
+              <option value="gemini-2.5-flash" selected>
+                gemini-2.5-flash
+              </option>
+              <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Concurrencia (archivos en paralelo)</label>
+            <select id="concurrency">
+              <option value="1">1 — secuencial</option>
+              <option value="2">2 — balanceado</option>
+              <option value="3" selected>3 — rápido</option>
+              <option value="5">5 — máximo</option>
+            </select>
+          </div>
+        </div>
+
+        <div
+          class="options-row"
+          style="grid-template-columns: 1fr 1fr; margin-top: 14px"
+        >
+          <div class="field">
+            <label>Tamaño de lote</label>
+            <select id="batch-size">
+              <option value="80">80 — seguro</option>
+              <option value="120" selected>120 — rápido</option>
+              <option value="160">160 — agresivo</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Log de proceso</label>
+            <select id="log-mode">
+              <option value="full" selected>Completo</option>
+              <option value="compact">Compacto</option>
+            </select>
+          </div>
+        </div>
+
+        <div
+          class="options-row"
+          style="grid-template-columns: 1fr; margin-top: 14px"
+        >
+          <div class="field">
+            <label>Contexto (opcional)</label>
+            <input
+              type="text"
+              id="context-hint"
+              placeholder="ej: anime de acción, película romántica..."
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- DROP PANEL -->
+      <div class="panel" style="animation-delay: 0.2s">
+        <div class="panel-title">📁 Archivos</div>
+
+        <div class="dropzone" id="dropzone">
+          <input
+            type="file"
+            id="file-input"
+            multiple
+            accept=".srt,.ass,.ssa,.vtt,.sub,.txt,.sbv,.lrc,.dfxp,.ttml,.stl"
+          />
+          <span class="dropzone-icon">📂</span>
+          <h3>Arrastra tus subtítulos aquí</h3>
+          <p>o haz click para seleccionar — múltiples archivos soportados</p>
+        </div>
+
+        <div id="file-list"></div>
+
+        <div class="progress-wrap" id="progress-wrap">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <div class="progress-label" id="progress-label"></div>
+        <div class="translation-log" id="translation-log"></div>
+
+        <div
+          style="
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            justify-content: space-between;
+            align-items: center;
+          "
+        >
+          <button class="btn btn-ghost" id="clear-btn" onclick="clearFiles()">
+            🗑 Limpiar
+          </button>
+          <button
+            class="btn btn-primary"
+            id="translate-btn"
+            onclick="startTranslation()"
+            disabled
+          >
+            <span>✨ Traducir todos</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- RESULTS -->
+      <div id="results-panel">
+        <div class="panel">
+          <div class="panel-title">✅ Resultados</div>
+          <div class="download-all-row">
+            <span class="results-count" id="results-count"></span>
+            <button
+              class="btn btn-primary"
+              onclick="downloadAll()"
+              style="padding: 8px 18px; font-size: 0.8rem"
+            >
+              ⬇ Descargar todos (.zip)
+            </button>
+          </div>
+          <div id="results-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // ───── STATE ─────
+      const files = [];
+      const results = {};
+
+      // ───── DRAG & DROP ─────
+      const dropzone = document.getElementById("dropzone");
+      const fileInput = document.getElementById("file-input");
+
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+      dropzone.addEventListener("dragleave", () =>
+        dropzone.classList.remove("dragover"),
+      );
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        handleFiles(Array.from(e.dataTransfer.files));
+      });
+      fileInput.addEventListener("change", () =>
+        handleFiles(Array.from(fileInput.files)),
+      );
+
+      const translationEngine = document.getElementById("translation-engine");
+      translationEngine?.addEventListener("change", updateEngineFields);
+      updateEngineFields();
+
+      function isAndroidDevice() {
+        return /Android/i.test(navigator.userAgent || "");
+      }
+
+      function isTouchDevice() {
+        return (
+          window.matchMedia?.("(pointer: coarse)")?.matches ||
+          "ontouchstart" in window
+        );
+      }
+
+      function applyAndroidDefaults() {
+        if (!isAndroidDevice() && !isTouchDevice()) return;
+
+        const localEndpoint = document.getElementById("local-endpoint");
+        if (localEndpoint && !localEndpoint.dataset.userEdited) {
+          localEndpoint.value = "http://127.0.0.1:5000/translate";
+        }
+      }
+
+      document
+        .getElementById("local-endpoint")
+        ?.addEventListener("input", (e) => {
+          e.target.dataset.userEdited = "true";
+        });
+
+      applyAndroidDefaults();
+
+      let deferredInstallPrompt = null;
+      const installButton = document.getElementById("install-btn");
+
+      window.addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        installButton?.classList.add("visible");
+      });
+
+      installButton?.addEventListener("click", async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice.catch(() => null);
+        deferredInstallPrompt = null;
+        installButton.classList.remove("visible");
+      });
+
+      window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        installButton?.classList.remove("visible");
+      });
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", async () => {
+          try {
+            await navigator.serviceWorker.register("sw.js");
+          } catch (error) {
+            console.warn("Service worker registration failed:", error);
+          }
+        });
+      }
+
+      function handleFiles(newFiles) {
+        const allowed = [
+          ".srt",
+          ".ass",
+          ".ssa",
+          ".vtt",
+          ".sub",
+          ".txt",
+          ".sbv",
+          ".lrc",
+          ".dfxp",
+          ".ttml",
+          ".stl",
+        ];
+        newFiles.forEach((f) => {
+          const ext = "." + f.name.split(".").pop().toLowerCase();
+          if (!allowed.includes(ext)) return;
+          if (files.find((x) => x.name === f.name && x.size === f.size)) return;
+          files.push(f);
+        });
+        renderFileList();
+        document.getElementById("translate-btn").disabled = files.length === 0;
+      }
+
+      function renderFileList() {
+        const list = document.getElementById("file-list");
+        list.innerHTML = "";
+        files.forEach((f, i) => {
+          const ext = f.name.split(".").pop().toUpperCase();
+          const size =
+            f.size < 1024 ? f.size + " B" : (f.size / 1024).toFixed(1) + " KB";
+          const div = document.createElement("div");
+          div.className = "file-item";
+          div.id = `file-item-${i}`;
+          div.innerHTML = `
+      <div class="file-ext">${ext}</div>
+      <div class="file-name" title="${f.name}">${f.name}</div>
+      <div class="file-size">${size}</div>
+      <span class="file-status status-pending" id="status-${i}">pendiente</span>
+    `;
+          list.appendChild(div);
+        });
+      }
+
+      function clearFiles() {
+        files.length = 0;
+        Object.keys(results).forEach((k) => delete results[k]);
+        renderFileList();
+        document.getElementById("translate-btn").disabled = true;
+        document.getElementById("results-panel").classList.remove("visible");
+        document.getElementById("results-list").innerHTML = "";
+        document.getElementById("progress-wrap").classList.remove("visible");
+        document.getElementById("progress-label").classList.remove("visible");
+        document.getElementById("translation-log").classList.remove("visible");
+        document.getElementById("translation-log").innerHTML = "";
+        fileInput.value = "";
+      }
+
+      // ───── FORMAT DETECTION ─────
+      function detectFormat(filename) {
+        return filename.split(".").pop().toLowerCase();
+      }
+
+      function extractTextBlocks(content, format) {
+        // Returns array of {index, text, raw} blocks to translate
+        const blocks = [];
+
+        if (format === "srt") {
+          // SRT: number\ntimecode\ntext\n\n
+          const chunks = content.split(/\n\n+/);
+          chunks.forEach((chunk, i) => {
+            const lines = chunk.trim().split("\n");
+            if (lines.length < 3) return;
+            // lines[0] = index, lines[1] = timecode, lines[2+] = text
+            const textLines = lines.slice(2).join("\n");
+            if (textLines.trim())
+              blocks.push({ index: i, text: textLines, raw: chunk, lines });
+          });
+        } else if (format === "ass" || format === "ssa") {
+          // ASS: Dialogue: lines with text after 9th comma
+          const lines = content.split("\n");
+          lines.forEach((line, i) => {
+            if (!line.startsWith("Dialogue:")) return;
+            const parts = line.split(",");
+            if (parts.length < 10) return;
+            const text = parts.slice(9).join(",").trim();
+            if (text) blocks.push({ index: i, text, raw: line, parts });
+          });
+        } else if (format === "vtt") {
+          const chunks = content.split(/\n\n+/);
+          chunks.forEach((chunk, i) => {
+            if (chunk.startsWith("WEBVTT") || chunk.trim() === "") return;
+            const lines = chunk.trim().split("\n");
+            const tcLine = lines.findIndex((l) => l.includes("-->"));
+            if (tcLine === -1) return;
+            const text = lines
+              .slice(tcLine + 1)
+              .join("\n")
+              .trim();
+            if (text)
+              blocks.push({ index: i, text, raw: chunk, lines, tcLine });
+          });
+        } else {
+          // Generic: just translate entire content
+          blocks.push({
+            index: 0,
+            text: content,
+            raw: content,
+            lines: content.split("\n"),
+          });
+        }
+
+        return blocks;
+      }
+
+      function rebuildContent(
+        originalContent,
+        blocks,
+        translatedTexts,
+        format,
+      ) {
+        if (format === "srt") {
+          const chunks = originalContent.split(/\n\n+/);
+          let bi = 0;
+          const rebuilt = chunks.map((chunk) => {
+            const lines = chunk.trim().split("\n");
+            if (lines.length < 3) return chunk;
+            const textLines = lines.slice(2).join("\n");
+            if (!textLines.trim()) return chunk;
+            const translated = translatedTexts[bi++] || textLines;
+            return lines.slice(0, 2).join("\n") + "\n" + translated;
+          });
+          return rebuilt.join("\n\n");
+        } else if (format === "ass" || format === "ssa") {
+          const lines = originalContent.split("\n");
+          let bi = 0;
+          return lines
+            .map((line) => {
+              if (!line.startsWith("Dialogue:")) return line;
+              const parts = line.split(",");
+              if (parts.length < 10) return line;
+              const originalText = parts.slice(9).join(",");
+              const translated = translatedTexts[bi++] || originalText;
+              return parts.slice(0, 9).join(",") + "," + translated;
+            })
+            .join("\n");
+        } else if (format === "vtt") {
+          const chunks = originalContent.split(/\n\n+/);
+          let bi = 0;
+          return chunks
+            .map((chunk) => {
+              if (chunk.startsWith("WEBVTT") || chunk.trim() === "")
+                return chunk;
+              const lines = chunk.trim().split("\n");
+              const tcLine = lines.findIndex((l) => l.includes("-->"));
+              if (tcLine === -1) return chunk;
+              const text = lines
+                .slice(tcLine + 1)
+                .join("\n")
+                .trim();
+              if (!text) return chunk;
+              const translated = translatedTexts[bi++] || text;
+              return lines.slice(0, tcLine + 1).join("\n") + "\n" + translated;
+            })
+            .join("\n\n");
+        } else {
+          return translatedTexts[0] || originalContent;
+        }
+      }
+
+      // ───── TRANSLATION ─────
+      function getGeminiErrorMessage(error, model) {
+        const raw = (error?.message || "").toLowerCase();
+
+        if (
+          raw.includes("expired") ||
+          raw.includes("invalid api key") ||
+          raw.includes("api key not valid") ||
+          raw.includes("permission denied")
+        ) {
+          return `La API key fue rechazada por Google. Revisa si está revocada, deshabilitada o si la copiaste mal. Detalle: ${error?.message || "sin detalle"}`;
+        }
+
+        if (
+          raw.includes("quota") ||
+          raw.includes("rate limit") ||
+          raw.includes("resource exhausted")
+        ) {
+          return `Se agotó la cuota del modelo ${model}. Prueba con menos archivos en paralelo o cambia de modelo.`;
+        }
+
+        if (
+          raw.includes("model not found") ||
+          raw.includes("not found") ||
+          raw.includes("404")
+        ) {
+          return `El modelo ${model} no está disponible para esa key o proyecto. Prueba con gemini-2.0-flash. Detalle: ${error?.message || "sin detalle"}`;
+        }
+
+        return error?.message || "Error desconocido al llamar a Gemini";
+      }
+
+      function isModelAvailabilityError(error) {
+        const raw = (error?.message || "").toLowerCase();
+        return (
+          raw.includes("model not found") ||
+          raw.includes("not found") ||
+          raw.includes("404")
+        );
+      }
+
+      function getLanguageCode(targetLang) {
+        const languageCodes = {
+          Spanish: "es",
+          English: "en",
+          Portuguese: "pt",
+          French: "fr",
+          German: "de",
+          Italian: "it",
+          Japanese: "ja",
+          Korean: "ko",
+          "Chinese (Simplified)": "zh",
+          Russian: "ru",
+        };
+        return (
+          languageCodes[targetLang] || targetLang.slice(0, 2).toLowerCase()
+        );
+      }
+
+      function updateEngineFields() {
+        const isLocal = translationEngine?.value === "local";
+        document.getElementById("gemini-key-field").style.display = isLocal
+          ? "none"
+          : "block";
+        document.getElementById("local-endpoint-field").style.display = isLocal
+          ? "block"
+          : "none";
+
+        const androidTip = document.getElementById("android-local-tip");
+        if (androidTip) {
+          androidTip.style.display =
+            isLocal && isAndroidDevice() ? "block" : "none";
+        }
+      }
+
+      async function mapWithConcurrency(items, limit, worker) {
+        const results = new Array(items.length);
+        let cursor = 0;
+        const workers = Array.from(
+          { length: Math.min(limit, items.length) },
+          async () => {
+            while (true) {
+              const current = cursor;
+              cursor += 1;
+              if (current >= items.length) return;
+              results[current] = await worker(items[current], current);
+            }
+          },
+        );
+        await Promise.all(workers);
+        return results;
+      }
+
+      async function translateLocalText(text, endpoint, targetCode) {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            q: text,
+            source: "auto",
+            target: targetCode,
+            format: "text",
+          }),
+        });
+
+        if (!response.ok) {
+          const errText = await response.text().catch(() => "");
+          throw new Error(
+            `HTTP ${response.status}${errText ? `: ${errText}` : ""}`,
+          );
+        }
+
+        const data = await response.json();
+        return data.translatedText || text;
+      }
+
+      async function translateLocalBatch(texts, endpoint, targetCode) {
+        const batchEndpoint = endpoint.replace(
+          /\/?translate\/?$/,
+          "/translate-batch",
+        );
+        const response = await fetch(batchEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            q: texts,
+            source: "auto",
+            target: targetCode,
+            format: "text",
+          }),
+        });
+
+        if (!response.ok) {
+          const errText = await response.text().catch(() => "");
+          throw new Error(
+            `HTTP ${response.status}${errText ? `: ${errText}` : ""}`,
+          );
+        }
+
+        const data = await response.json();
+        const translatedTexts = Array.isArray(data.translatedTexts)
+          ? data.translatedTexts
+          : [];
+
+        if (translatedTexts.length !== texts.length) {
+          return texts.map((text, index) => translatedTexts[index] || text);
+        }
+
+        return translatedTexts;
+      }
+
+      function resetTranslationLog() {
+        const log = document.getElementById("translation-log");
+        log.innerHTML = "";
+        log.classList.add("visible");
+      }
+
+      function appendTranslationLog(tag, text, kind = "info") {
+        const log = document.getElementById("translation-log");
+        log.classList.add("visible");
+        const item = document.createElement("div");
+        item.className = `translation-log-item ${kind}`;
+        item.innerHTML = `
+          <span class="translation-log-tag">${escHtml(tag)}</span>
+          <span class="translation-log-text">${escHtml(text)}</span>
+        `;
+        log.appendChild(item);
+        log.scrollTop = log.scrollHeight;
+      }
+
+      function getBatchSize() {
+        return parseInt(document.getElementById("batch-size").value, 10);
+      }
+
+      function isCompactLogMode() {
+        return document.getElementById("log-mode").value === "compact";
+      }
+
+      async function translateBlocks(
+        blocks,
+        targetLang,
+        context,
+        apiKey,
+        model,
+        engine,
+        localEndpoint,
+        batchSize,
+        onBatchProgress,
+      ) {
+        const allTranslated = [];
+        const targetCode = getLanguageCode(targetLang);
+
+        if (engine === "local") {
+          onBatchProgress?.(1, 1, blocks.length, blocks.length);
+
+          const translatedBatch = await translateLocalBatch(
+            blocks.map((block) => block.text),
+            localEndpoint,
+            targetCode,
+          );
+
+          allTranslated.push(...translatedBatch);
+
+          return allTranslated;
+        }
+
+        const systemPrompt = `You are a professional subtitle translator. Translate ONLY the dialogue text to ${targetLang}.
+Rules:
+- Keep the same number of blocks and the same [N] numbering
+- Preserve line breaks within each block
+- Do NOT translate proper nouns unless there's a well-known localized version
+- Preserve any HTML tags like <i>, <b> or formatting codes
+- Keep emotional tone and register (formal/informal)
+- Return ONLY the translated blocks in the same [N]\ntext format, nothing else${context ? `\n- Context: ${context}` : ""}`;
+
+        for (let i = 0; i < blocks.length; i += batchSize) {
+          const batch = blocks.slice(i, i + batchSize);
+          const batchNumber = Math.floor(i / batchSize) + 1;
+          const totalBatches = Math.ceil(blocks.length / batchSize);
+          onBatchProgress?.(
+            batchNumber,
+            totalBatches,
+            batch.length,
+            blocks.length,
+          );
+          const numbered = batch
+            .map((b, j) => `[${j + 1}]\n${b.text}`)
+            .join("\n\n---\n\n");
+
+          const prompt = `${systemPrompt}\n\nTranslate these subtitle blocks:\n\n${numbered}`;
+
+          const callModel = async (currentModel) => {
+            const response = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(currentModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: prompt }] }],
+                  generationConfig: {
+                    temperature: 0.2,
+                    maxOutputTokens: 8192,
+                  },
+                }),
+              },
+            );
+
+            if (!response.ok) {
+              const err = await response.json().catch(() => ({}));
+              const msg = err.error?.message || `HTTP ${response.status}`;
+              throw new Error(`${response.status} ${msg}`);
+            }
+
+            return response.json();
+          };
+
+          let data;
+          try {
+            data = await callModel(model);
+          } catch (error) {
+            if (
+              model === "gemini-2.5-flash" &&
+              isModelAvailabilityError(error)
+            ) {
+              appendTranslationLog(
+                "FALLBACK",
+                "gemini-2.5-flash no está disponible, probando gemini-2.0-flash",
+                "error",
+              );
+              data = await callModel("gemini-2.0-flash");
+            } else {
+              throw new Error(getGeminiErrorMessage(error, model));
+            }
+          }
+
+          const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+
+          // Parse [N]\ntext blocks
+          const parsed = {};
+          const blockPattern =
+            /\[(\d+)\]\n([\s\S]*?)(?=\n---\n\n\[|\n\[|\s*$)/g;
+          let m;
+          while ((m = blockPattern.exec(raw + "\n")) !== null) {
+            parsed[parseInt(m[1])] = m[2].trim();
+          }
+
+          batch.forEach((_, j) => {
+            allTranslated.push(parsed[j + 1] || batch[j].text);
+          });
+        }
+
+        return allTranslated;
+      }
+
+      async function translateFile(
+        file,
+        index,
+        apiKey,
+        targetLang,
+        context,
+        model,
+        engine,
+        localEndpoint,
+      ) {
+        setStatus(index, "translating", "⏳ traduciendo");
+        try {
+          appendTranslationLog(
+            "ARCHIVO",
+            `Iniciando ${file.name} con ${engine === "local" ? "motor local" : model}`,
+          );
+          const content = await file.text();
+          const format = detectFormat(file.name);
+          const blocks = extractTextBlocks(content, format);
+
+          if (blocks.length === 0)
+            throw new Error("No se encontraron bloques de texto");
+
+          const translatedTexts = await translateBlocks(
+            blocks,
+            targetLang,
+            context,
+            apiKey,
+            model,
+            engine,
+            localEndpoint,
+            getBatchSize(),
+            (batchNumber, totalBatches, batchSize, totalBlocks) => {
+              if (!isCompactLogMode()) {
+                appendTranslationLog(
+                  file.name,
+                  `Lote ${batchNumber}/${totalBatches} · ${batchSize} bloques · ${totalBlocks} bloques totales`,
+                );
+              }
+            },
+          );
+          const outputContent = rebuildContent(
+            content,
+            blocks,
+            translatedTexts,
+            format,
+          );
+
+          const baseName = file.name.replace(/\.[^.]+$/, "");
+          const ext = file.name.split(".").pop();
+          const outName = `${baseName}.${targetLang.split(" ")[0].toLowerCase()}.${ext}`;
+
+          results[file.name] = { content: outputContent, outName, format };
+          setStatus(index, "done", "✓ listo");
+          appendTranslationLog("OK", `${file.name} traducido`, "success");
+          return true;
+        } catch (e) {
+          setStatus(index, "error", "✗ error");
+          results[file.name] = { error: e.message };
+          console.error(file.name, e);
+          appendTranslationLog("ERROR", `${file.name}: ${e.message}`, "error");
+          return false;
+        }
+      }
+
+      function setStatus(index, cls, text) {
+        const el = document.getElementById(`status-${index}`);
+        if (!el) return;
+        el.className = `file-status status-${cls}`;
+        el.textContent = text;
+      }
+
+      async function startTranslation() {
+        const engine = document.getElementById("translation-engine").value;
+        const apiKey = document.getElementById("api-key").value.trim();
+        const localEndpoint = document
+          .getElementById("local-endpoint")
+          .value.trim();
+        const targetLang = document.getElementById("target-lang").value;
+        const model = document.getElementById("gemini-model").value;
+        const context = document.getElementById("context-hint").value.trim();
+        const concurrency = parseInt(
+          document.getElementById("concurrency").value,
+        );
+
+        if (engine === "gemini" && !apiKey) {
+          alert("Ingresa tu API Key de Gemini primero.");
+          return;
+        }
+        if (engine === "local" && !localEndpoint) {
+          alert("Ingresa el endpoint local primero.");
+          return;
+        }
+        if (files.length === 0) {
+          alert("Agrega archivos primero.");
+          return;
+        }
+
+        document.getElementById("translate-btn").disabled = true;
+        document.getElementById("progress-wrap").classList.add("visible");
+        document.getElementById("progress-label").classList.add("visible");
+        resetTranslationLog();
+        appendTranslationLog(
+          "INICIO",
+          `Procesando ${files.length} archivo(s) en modo ${engine === "local" ? "local" : model} con ${concurrency} hilo(s)`,
+        );
+
+        let done = 0;
+        const total = files.length;
+
+        const updateProgress = () => {
+          const pct = Math.round((done / total) * 100);
+          document.getElementById("progress-bar").style.width = pct + "%";
+          document.getElementById("progress-label").textContent =
+            `${done} / ${total} archivos procesados · ${pct}%`;
+        };
+
+        updateProgress();
+
+        // Process with concurrency limit
+        const queue = files.map((f, i) => ({ f, i }));
+        const workers = async () => {
+          while (queue.length > 0) {
+            const { f, i } = queue.shift();
+            await translateFile(
+              f,
+              i,
+              apiKey,
+              targetLang,
+              context,
+              model,
+              engine,
+              localEndpoint,
+            );
+            done++;
+            updateProgress();
+          }
+        };
+
+        const workerPool = Array.from(
+          { length: Math.min(concurrency, files.length) },
+          workers,
+        );
+        await Promise.all(workerPool);
+
+        document.getElementById("translate-btn").disabled = false;
+        renderResults();
+      }
+
+      // ───── RESULTS ─────
+      function renderResults() {
+        const panel = document.getElementById("results-panel");
+        const list = document.getElementById("results-list");
+        const count = document.getElementById("results-count");
+
+        panel.classList.add("visible");
+        list.innerHTML = "";
+
+        const successCount = Object.values(results).filter(
+          (r) => !r.error,
+        ).length;
+        count.textContent = `${successCount} de ${files.length} archivos traducidos exitosamente`;
+
+        files.forEach((f) => {
+          const r = results[f.name];
+          if (!r) return;
+
+          const item = document.createElement("div");
+          item.className = "result-item";
+          const preview = r.error
+            ? `Error: ${r.error}`
+            : r.content.slice(0, 800) + (r.content.length > 800 ? "\n..." : "");
+          const statusIcon = r.error ? "❌" : "✅";
+
+          item.innerHTML = `
+      <div class="result-header" onclick="toggleResult(this)">
+        <span>${statusIcon}</span>
+        <span class="result-filename">${r.outName || f.name}</span>
+        <div class="result-actions" onclick="event.stopPropagation()">
+          ${!r.error ? `<button class="btn btn-ghost" onclick="downloadSingle('${f.name}')">⬇ Descargar</button>` : ""}
+        </div>
+        <span style="color:var(--muted);font-size:1rem;transition:.2s">▾</span>
+      </div>
+      <div class="result-body">
+        <div class="result-preview">${escHtml(preview)}</div>
+      </div>
+    `;
+          list.appendChild(item);
+        });
+
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      function toggleResult(header) {
+        const body = header.nextElementSibling;
+        const arrow = header.querySelector("span:last-child");
+        body.classList.toggle("open");
+        arrow.textContent = body.classList.contains("open") ? "▴" : "▾";
+      }
+
+      function escHtml(s) {
+        return s
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function downloadSingle(fname) {
+        const r = results[fname];
+        if (!r || r.error) return;
+        const blob = new Blob([r.content], {
+          type: "text/plain;charset=utf-8",
+        });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = r.outName;
+        a.click();
+      }
+
+      async function downloadAll() {
+        // Dynamically load JSZip
+        if (!window.JSZip) {
+          await new Promise((res, rej) => {
+            const s = document.createElement("script");
+            s.src =
+              "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+            s.onload = res;
+            s.onerror = rej;
+            document.head.appendChild(s);
+          });
+        }
+
+        const zip = new JSZip();
+        files.forEach((f) => {
+          const r = results[f.name];
+          if (!r || r.error) return;
+          zip.file(r.outName, r.content);
+        });
+
+        const blob = await zip.generateAsync({ type: "blob" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "subtitulos_traducidos.zip";
+        a.click();
+      }
+    </script>
+  </body>
+</html>

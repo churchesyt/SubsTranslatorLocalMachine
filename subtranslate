@@ -1,0 +1,15 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# subtranslate wrapper: locate project and exec server.sh with any args
+for candidate in \
+  "$PWD" \
+  "$HOME/ST" \
+  "$HOME/storage/shared/ST" \
+  "$HOME/../storage/shared/ST" \
+  "$HOME/storage/shared/Download/ST"; do
+  if [[ -f "$candidate/server.sh" ]]; then
+    exec bash "$candidate/server.sh" "$@"
+  fi
+done
+
+echo "[ERROR] server.sh no encontrado. Copia este script a \$PREFIX/bin o ejecútalo desde la carpeta del proyecto."
+exit 1
