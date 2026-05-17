@@ -50,11 +50,3 @@ python local_translator_server.py
 ```
 
 2. Abre `subtitle-translator-api.html` en tu navegador y apunta al servidor `http://127.0.0.1:5000/`.
-
-## Notas
-- No subas el entorno virtual (`venv/`).
-- `server.sh` tiene un shebang pensado para Termux: `/data/data/com.termux/files/usr/bin/bash`.
-- `googletrans` usa endpoints públicos y puede dejar de funcionar si Google cambia su API; incluye troubleshooting en el issue tracker.
-
-## Licencia
-Añade aquí la licencia que prefieras (MIT, Apache, etc.).
